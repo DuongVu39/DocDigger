@@ -68,35 +68,6 @@ def test_grade_documents_filters_and_sets_web_search(monkeypatch, tmp_path):
     assert out["web_search"] == "Yes"
 
 
-def test_route_question_routes_websearch_and_vectorstore(monkeypatch, tmp_path):
-    lgp = reload_langgraph_process(
-        monkeypatch, hoa_index_config=str(tmp_path / "missing.yml")
-    )
-    monkeypatch.setattr(lgp, "initiate_chat_ollama", lambda: object())
-
-    class FakeRouter:
-        def __init__(self, datasource: str | None):
-            self._datasource = datasource
-
-        def invoke(self, _payload):
-            return {"datasource": self._datasource}
-
-    monkeypatch.setattr(
-        lgp, "create_question_router_agent", lambda _llm: FakeRouter("web_search")
-    )
-    assert lgp.route_question({"question": "q"}) == "websearch"
-
-    monkeypatch.setattr(
-        lgp, "create_question_router_agent", lambda _llm: FakeRouter("vectorstore")
-    )
-    assert lgp.route_question({"question": "q"}) == "vectorstore"
-
-    monkeypatch.setattr(
-        lgp, "create_question_router_agent", lambda _llm: FakeRouter("unknown")
-    )
-    assert lgp.route_question({"question": "q"}) == "vectorstore"
-
-
 def test_decide_to_generate_branches(tmp_path, monkeypatch):
     lgp = reload_langgraph_process(
         monkeypatch, hoa_index_config=str(tmp_path / "missing.yml")

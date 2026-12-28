@@ -14,13 +14,14 @@ orchestrated with [LangGraph](https://github.com/langchain-ai/langgraph).
    **web search** (Tavily) and add the results to the context.
 3. **Generate** an answer that cites its source documents.
 4. **Check** that the answer is grounded in the context and answers the question.
-   If not, search the web and generate again.
+   If not, search the web and generate again, up to 3 retries. If the last retry
+   also fails, the run stops with an error instead of showing the answer.
 
-![Target architecture](img/architecture.png)
+![Original architecture](img/architecture.png)
 
-The diagram shows the target design. The initial *Routing* step is implemented
-but not connected: every question currently starts at *Retrieve*. An ungrounded
-answer also goes through web search before it is regenerated.
+The diagram is from the original design and differs from the code in two ways:
+there is no *Routing* step, so every question starts at *Retrieve*, and an
+ungrounded answer goes through web search before it is regenerated.
 
 > **Privacy:** documents, embeddings and model calls stay on your machine. When
 > web search runs, your question is sent to Tavily. If you enable Langfuse
@@ -96,8 +97,8 @@ The tests are offline: model, embedding and web-search calls are stubbed.
 | `src/app.py` | Streamlit chat app |
 | `src/pages/Vector_Store_Inspector.py` | Page for browsing and querying the index |
 | `src/graph_build.py` | Workflow graph and command-line entry point |
-| `src/langgraph_process.py` | Workflow state, nodes and routing decisions |
-| `src/create_agents.py` | Prompts for the grader, generator and router |
+| `src/langgraph_process.py` | Workflow state, nodes and branching decisions |
+| `src/create_agents.py` | Prompts for the graders and generator |
 | `src/index_hoa_docs.py` | Indexing command |
 | `src/data_manipulation.py` | Document loading, OCR, chunking and FAISS storage |
 | `src/config.py`, `src/utils.py` | Config loading; text splitter and embeddings |
@@ -111,7 +112,7 @@ The tests are offline: model, embedding and web-search calls are stubbed.
 - [x] Ingest PDF, text and Markdown files, with OCR for scanned PDFs
 - [x] Build, save and reload a FAISS index with source, type and year metadata
 - [x] Retrieval, relevance grading and web-search fallback
-- [x] Grounding and usefulness checks on answers
+- [x] Grounding and usefulness checks on answers, with at most 3 retries
 - [x] Streamlit chat app and Vector Store Inspector
 - [x] Offline test suite and GitHub Actions workflow
 
@@ -121,13 +122,10 @@ The tests are offline: model, embedding and web-search calls are stubbed.
 
 - [ ] Confirm a full live run. Each stage up to answer generation has run against
       Ollama, but the final checks have only been tested with stubs.
-- [ ] Limit retries. An answer that keeps failing its checks loops until
-      LangGraph's recursion limit raises an error.
 - [ ] Specify the JSON output format in the generation prompt. The app expects an
       `answer` key that the prompt never asks for.
 - [ ] Handle an empty retrieval. With no index or no matches, the workflow
       generates from empty context instead of searching the web.
-- [ ] Rewrite the router prompt for HOA topics, then connect `route_question`.
 - [ ] Fill in the `section` and `date` metadata. The prompt requires them in
       citations, but indexing does not extract them.
 - [ ] Give web results a source URL so they can be cited.
@@ -141,6 +139,7 @@ The tests are offline: model, embedding and web-search calls are stubbed.
 
 **Quality and maintenance**
 
+- [ ] Redraw the architecture diagram to match the current workflow.
 - [ ] Build a set of HOA questions with expected answers and measure retrieval
       and answer quality.
 - [ ] Add a compatible `langfuse` version as an optional dependency.

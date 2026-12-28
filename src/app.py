@@ -5,6 +5,7 @@ from pprint import pformat
 import streamlit as st
 
 from graph_build import build_graph
+from langgraph_process import MaxRetriesExceededError
 
 
 def render_documents(docs):
@@ -49,10 +50,14 @@ def main():
             # Nodes return partial updates, so merge them into the full state.
             final_state = {}
             debug_events = []
-            for event in app.stream({"question": user_question}):
-                debug_events.append(event)
-                for update in event.values():
-                    final_state.update(update)
+            try:
+                for event in app.stream({"question": user_question}):
+                    debug_events.append(event)
+                    for update in event.values():
+                        final_state.update(update)
+            except MaxRetriesExceededError as exc:
+                st.error(f"{exc} Try rephrasing your question.")
+                return
 
         if not final_state:
             st.error("The workflow did not return any state.")

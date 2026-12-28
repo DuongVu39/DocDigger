@@ -3,11 +3,13 @@
 import argparse
 import logging
 import os
+import sys
 
 from langgraph.graph import END, StateGraph
 
 from langgraph_process import (
     GraphState,
+    MaxRetriesExceededError,
     check_hallucinating,
     decide_to_generate,
     generate,
@@ -77,10 +79,13 @@ def main() -> None:
 
     generation = None
     config = {"callbacks": _tracing_callbacks()}
-    for event in build_graph().stream({"question": args.question}, config=config):
-        for node, update in event.items():
-            logger.info("Finished processing %s", node)
-            generation = update.get("generation", generation)
+    try:
+        for event in build_graph().stream({"question": args.question}, config=config):
+            for node, update in event.items():
+                logger.info("Finished processing %s", node)
+                generation = update.get("generation", generation)
+    except MaxRetriesExceededError as exc:
+        sys.exit(f"Error: {exc}")
 
     print(generation)
 
