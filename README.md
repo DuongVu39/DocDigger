@@ -13,15 +13,14 @@ orchestrated with [LangGraph](https://github.com/langchain-ai/langgraph).
 2. **Grade** each chunk for relevance. If any chunk is irrelevant, run a
    **web search** (Tavily) and add the results to the context.
 3. **Generate** an answer that cites its source documents.
-4. **Check** that the answer is grounded in the context and answers the question.
-   If not, search the web and generate again, up to 3 retries. If the last retry
-   also fails, the run stops with an error instead of showing the answer.
+4. **Check** that the answer is well formed, grounded in the context and answers
+   the question. If not, search the web and generate again, up to 3 retries. If
+   the last retry also fails, the run stops with an error instead of showing the
+   answer.
 
-![Original architecture](img/architecture.png)
+![DocDigger workflow: retrieve, grade, optional web search, generate, check, retry](img/architecture.png)
 
-The diagram is from the original design and differs from the code in two ways:
-there is no *Routing* step, so every question starts at *Retrieve*, and an
-ungrounded answer goes through web search before it is regenerated.
+To change the diagram, edit `img/architecture.svg` and export it to PNG again.
 
 > **Privacy:** documents, embeddings and model calls stay on your machine. When
 > web search runs, your question is sent to Tavily. If you enable Langfuse
@@ -112,7 +111,7 @@ The tests are offline: model, embedding and web-search calls are stubbed.
 - [x] Ingest PDF, text and Markdown files, with OCR for scanned PDFs
 - [x] Build, save and reload a FAISS index with source, type and year metadata
 - [x] Retrieval, relevance grading and web-search fallback
-- [x] Grounding and usefulness checks on answers, with at most 3 retries
+- [x] Format, grounding and usefulness checks on answers, with at most 3 retries
 - [x] Streamlit chat app and Vector Store Inspector
 - [x] Offline test suite and GitHub Actions workflow
 
@@ -122,8 +121,6 @@ The tests are offline: model, embedding and web-search calls are stubbed.
 
 - [ ] Confirm a full live run. Each stage up to answer generation has run against
       Ollama, but the final checks have only been tested with stubs.
-- [ ] Specify the JSON output format in the generation prompt. The app expects an
-      `answer` key that the prompt never asks for.
 - [ ] Handle an empty retrieval. With no index or no matches, the workflow
       generates from empty context instead of searching the web.
 - [ ] Fill in the `section` and `date` metadata. The prompt requires them in
@@ -139,7 +136,6 @@ The tests are offline: model, embedding and web-search calls are stubbed.
 
 **Quality and maintenance**
 
-- [ ] Redraw the architecture diagram to match the current workflow.
 - [ ] Build a set of HOA questions with expected answers and measure retrieval
       and answer quality.
 - [ ] Add a compatible `langfuse` version as an optional dependency.
