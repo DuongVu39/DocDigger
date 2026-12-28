@@ -29,7 +29,9 @@ def test_create_and_load_vector_store_roundtrip(monkeypatch, tmp_path: Path):
     # Deterministic, offline embedding stub
     from conftest import DeterministicEmbeddings
 
-    monkeypatch.setattr(dm, "create_text_embedding", lambda: DeterministicEmbeddings(dim=8))
+    monkeypatch.setattr(
+        dm, "create_text_embedding", lambda: DeterministicEmbeddings(dim=8)
+    )
 
     # Act: create store and reload
     dm.create_vector_store(df, store_name=store_name, index_name=index_name)
@@ -64,13 +66,16 @@ def test_create_vector_store_reuses_existing_store(monkeypatch, tmp_path: Path):
 
     from conftest import DeterministicEmbeddings
 
-    monkeypatch.setattr(dm, "create_text_embedding", lambda: DeterministicEmbeddings(dim=8))
+    monkeypatch.setattr(
+        dm, "create_text_embedding", lambda: DeterministicEmbeddings(dim=8)
+    )
 
     dm.create_vector_store(df, store_name=store_name, index_name=index_name)
 
     # If the reuse path is taken, FAISS.from_texts should not be called.
     called = {"from_texts": 0}
     from langchain_community.vectorstores import FAISS
+
     real_from_texts = FAISS.from_texts
 
     def counting_from_texts(*args, **kwargs):
@@ -81,4 +86,3 @@ def test_create_vector_store_reuses_existing_store(monkeypatch, tmp_path: Path):
 
     dm.create_vector_store(df, store_name=store_name, index_name=index_name)
     assert called["from_texts"] == 0
-

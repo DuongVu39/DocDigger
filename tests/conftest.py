@@ -9,7 +9,6 @@ import pytest
 from langchain_core.documents import Document
 from langchain_core.embeddings import Embeddings
 
-
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "src"
 if str(SRC) not in sys.path:
@@ -44,7 +43,10 @@ def sample_documents() -> list[Document]:
         ),
         Document(
             page_content="The strata fee schedule is reviewed annually.",
-            metadata={"source": "minutes_2023_agm.pdf", "doc_type": "minutes", "year": "2023"},
+            metadata={
+                "source": "minutes_2023_agm.pdf",
+                "doc_type": "minutes",
+                "year": "2023",
+            },
         ),
     ]
-

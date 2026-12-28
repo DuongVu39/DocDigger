@@ -96,4 +96,3 @@ def test_create_text_splitter_applies_project_splitter(monkeypatch):
     assert "chunked_text" in out.columns
     assert out["chunked_text"].tolist() == [["abc", "abc!"], ["def", "def!"]]
     assert calls == ["abc", "def"]
-

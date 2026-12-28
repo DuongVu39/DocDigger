@@ -1,6 +1,5 @@
 import types
 
-import pytest
 
 import utils as utils
 
@@ -31,4 +30,3 @@ def test_create_text_embedding_respects_env_var(monkeypatch):
     emb = utils.create_text_embedding()
     assert created["model"] == "my-embed-model"
     assert getattr(emb, "model") == "my-embed-model"
-

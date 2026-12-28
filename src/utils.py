@@ -1,4 +1,7 @@
+"""Shared text-splitting and embedding helpers."""
+
 import logging
+import os
 from typing import List
 
 from langchain_community.embeddings import OllamaEmbeddings
@@ -33,8 +36,6 @@ def create_text_embedding():
 
     Uses an Ollama embedding model; override via DOC_DIGGER_EMBEDDING_MODEL.
     """
-    import os
-
     # e.g. "nomic-embed-text" or any embedding-capable Ollama model you have pulled
     model_name = os.getenv("DOC_DIGGER_EMBEDDING_MODEL", "nomic-embed-text")
     return OllamaEmbeddings(model=model_name)

@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import importlib
-from types import SimpleNamespace
 
 import pytest
 from langchain_core.documents import Document
@@ -25,15 +24,18 @@ def test_load_retriever_returns_none_when_config_missing(monkeypatch, tmp_path):
 
 
 def test_retrieve_returns_empty_docs_when_no_retriever(monkeypatch, tmp_path):
-    lgp = reload_langgraph_process(monkeypatch, hoa_index_config=str(tmp_path / "missing.yml"))
-    lgp.RETRIEVER = None
+    lgp = reload_langgraph_process(
+        monkeypatch, hoa_index_config=str(tmp_path / "missing.yml")
+    )
     out = lgp.retrieve({"question": "q"})
     assert out["question"] == "q"
     assert out["documents"] == []
 
 
 def test_retrieve_uses_retriever_when_present(monkeypatch, tmp_path):
-    lgp = reload_langgraph_process(monkeypatch, hoa_index_config=str(tmp_path / "missing.yml"))
+    lgp = reload_langgraph_process(
+        monkeypatch, hoa_index_config=str(tmp_path / "missing.yml")
+    )
     expected = [Document(page_content="x")]
 
     class FakeRetriever:
@@ -41,13 +43,15 @@ def test_retrieve_uses_retriever_when_present(monkeypatch, tmp_path):
             assert question == "q"
             return expected
 
-    lgp.RETRIEVER = FakeRetriever()
+    monkeypatch.setattr(lgp, "_load_retriever", lambda: FakeRetriever())
     out = lgp.retrieve({"question": "q"})
     assert out["documents"] == expected
 
 
 def test_grade_documents_filters_and_sets_web_search(monkeypatch, tmp_path):
-    lgp = reload_langgraph_process(monkeypatch, hoa_index_config=str(tmp_path / "missing.yml"))
+    lgp = reload_langgraph_process(
+        monkeypatch, hoa_index_config=str(tmp_path / "missing.yml")
+    )
     docs = [Document(page_content="relevant"), Document(page_content="irrelevant")]
 
     class FakeGrader:
@@ -65,7 +69,9 @@ def test_grade_documents_filters_and_sets_web_search(monkeypatch, tmp_path):
 
 
 def test_route_question_routes_websearch_and_vectorstore(monkeypatch, tmp_path):
-    lgp = reload_langgraph_process(monkeypatch, hoa_index_config=str(tmp_path / "missing.yml"))
+    lgp = reload_langgraph_process(
+        monkeypatch, hoa_index_config=str(tmp_path / "missing.yml")
+    )
     monkeypatch.setattr(lgp, "initiate_chat_ollama", lambda: object())
 
     class FakeRouter:
@@ -75,24 +81,34 @@ def test_route_question_routes_websearch_and_vectorstore(monkeypatch, tmp_path):
         def invoke(self, _payload):
             return {"datasource": self._datasource}
 
-    monkeypatch.setattr(lgp, "create_question_router_agent", lambda _llm: FakeRouter("web_search"))
+    monkeypatch.setattr(
+        lgp, "create_question_router_agent", lambda _llm: FakeRouter("web_search")
+    )
     assert lgp.route_question({"question": "q"}) == "websearch"
 
-    monkeypatch.setattr(lgp, "create_question_router_agent", lambda _llm: FakeRouter("vectorstore"))
+    monkeypatch.setattr(
+        lgp, "create_question_router_agent", lambda _llm: FakeRouter("vectorstore")
+    )
     assert lgp.route_question({"question": "q"}) == "vectorstore"
 
-    monkeypatch.setattr(lgp, "create_question_router_agent", lambda _llm: FakeRouter("unknown"))
+    monkeypatch.setattr(
+        lgp, "create_question_router_agent", lambda _llm: FakeRouter("unknown")
+    )
     assert lgp.route_question({"question": "q"}) == "vectorstore"
 
 
 def test_decide_to_generate_branches(tmp_path, monkeypatch):
-    lgp = reload_langgraph_process(monkeypatch, hoa_index_config=str(tmp_path / "missing.yml"))
+    lgp = reload_langgraph_process(
+        monkeypatch, hoa_index_config=str(tmp_path / "missing.yml")
+    )
     assert lgp.decide_to_generate({"web_search": "Yes"}) == "websearch"
     assert lgp.decide_to_generate({"web_search": "No"}) == "generate"
 
 
 def test_web_search_appends_results(monkeypatch, tmp_path):
-    lgp = reload_langgraph_process(monkeypatch, hoa_index_config=str(tmp_path / "missing.yml"))
+    lgp = reload_langgraph_process(
+        monkeypatch, hoa_index_config=str(tmp_path / "missing.yml")
+    )
 
     class FakeTavily:
         def __init__(self, k: int):
@@ -118,7 +134,9 @@ def test_web_search_appends_results(monkeypatch, tmp_path):
     ],
 )
 def test_check_hallucinating_routes(monkeypatch, tmp_path, grounded, useful, expected):
-    lgp = reload_langgraph_process(monkeypatch, hoa_index_config=str(tmp_path / "missing.yml"))
+    lgp = reload_langgraph_process(
+        monkeypatch, hoa_index_config=str(tmp_path / "missing.yml")
+    )
     monkeypatch.setattr(lgp, "initiate_chat_ollama", lambda: object())
 
     class FakeHallucinationGrader:
@@ -129,8 +147,12 @@ def test_check_hallucinating_routes(monkeypatch, tmp_path, grounded, useful, exp
         def invoke(self, _payload):
             return {"score": useful}
 
-    monkeypatch.setattr(lgp, "create_hallucination_grader_agent", lambda _llm: FakeHallucinationGrader())
-    monkeypatch.setattr(lgp, "create_answer_grader_agent", lambda _llm: FakeAnswerGrader())
+    monkeypatch.setattr(
+        lgp, "create_hallucination_grader_agent", lambda _llm: FakeHallucinationGrader()
+    )
+    monkeypatch.setattr(
+        lgp, "create_answer_grader_agent", lambda _llm: FakeAnswerGrader()
+    )
 
     out = lgp.check_hallucinating(
         {
@@ -143,16 +165,19 @@ def test_check_hallucinating_routes(monkeypatch, tmp_path, grounded, useful, exp
 
 
 def test_generate_invokes_generate_agent(monkeypatch, tmp_path):
-    lgp = reload_langgraph_process(monkeypatch, hoa_index_config=str(tmp_path / "missing.yml"))
+    lgp = reload_langgraph_process(
+        monkeypatch, hoa_index_config=str(tmp_path / "missing.yml")
+    )
     monkeypatch.setattr(lgp, "initiate_chat_ollama", lambda: object())
 
     class FakeGenerateAgent:
         def invoke(self, payload):
             assert payload["question"] == "q"
-            assert payload["context"][0].page_content == "ctx"
+            assert "DOCUMENT: bylaws.pdf" in payload["context"]
+            assert "CONTENT: ctx" in payload["context"]
             return {"answer": "ok"}
 
     monkeypatch.setattr(lgp, "create_generate_agent", lambda _llm: FakeGenerateAgent())
-    out = lgp.generate({"question": "q", "documents": [Document(page_content="ctx")]})
+    docs = [Document(page_content="ctx", metadata={"source": "bylaws.pdf"})]
+    out = lgp.generate({"question": "q", "documents": docs})
     assert out["generation"] == {"answer": "ok"}
-

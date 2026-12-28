@@ -1,9 +1,9 @@
+"""Command-line entry point that indexes HOA documents into FAISS."""
+
 import argparse
 import logging
-from pathlib import Path
 
-import yaml
-
+from config import load_yaml_config
 from data_manipulation import (
     get_data_list,
     clean_document,
@@ -11,20 +11,11 @@ from data_manipulation import (
     create_vector_store,
 )
 
-
 logger = logging.getLogger(__name__)
-logging.basicConfig(level=logging.INFO)
-
-
-def load_config(path: str) -> dict:
-    config_path = Path(path)
-    if not config_path.exists():
-        raise FileNotFoundError(f"Config file not found: {path}")
-    with config_path.open("r", encoding="utf-8") as f:
-        return yaml.safe_load(f)
 
 
 def main() -> None:
+    logging.basicConfig(level=logging.INFO)
     parser = argparse.ArgumentParser(
         description="Index HOA/strata documents into a FAISS vector store."
     )
@@ -36,7 +27,7 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    cfg = load_config(args.config)
+    cfg = load_yaml_config(args.config)
     docs_path = cfg["docs_path"]
     store_name = cfg["vector_store"]["store_name"]
     index_name = cfg["vector_store"]["index_name"]
@@ -58,4 +49,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-

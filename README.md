@@ -1,253 +1,153 @@
-## DocDigger
+# DocDigger
 
-Chatbot using Retrieval-Augmented Generation (RAG) and a local `llama3.1` model (via Ollama) to answer questions about strata / HOA documents.
+DocDigger answers questions about HOA / strata documents (bylaws, meeting
+minutes, notices) using Retrieval-Augmented Generation. The language model and
+embeddings run locally through [Ollama](https://ollama.com), and the workflow is
+orchestrated with [LangGraph](https://github.com/langchain-ai/langgraph).
 
-The goal is to:
+**Status:** working prototype. See [Progress](#progress) and [TODO](#todo).
 
-- **Ingest and index HOA documents** into a vector store
-- **Route questions** either to the HOA corpus or to web search
-- **Grade and filter retrieved documents**
-- **Generate answers** grounded in the underlying docs
-- **Detect hallucinations** and fall back to safer behaviour
+## How it works
 
-This README describes the current components in `src/`, how they fit together, and how to run and extend the system.
+1. **Retrieve** the closest chunks from a local FAISS index.
+2. **Grade** each chunk for relevance. If any chunk is irrelevant, run a
+   **web search** (Tavily) and add the results to the context.
+3. **Generate** an answer that cites its source documents.
+4. **Check** that the answer is grounded in the context and answers the question.
+   If not, search the web and generate again.
 
----
+![Target architecture](img/architecture.png)
 
-## High-level architecture
+The diagram shows the target design. The initial *Routing* step is implemented
+but not connected: every question currently starts at *Retrieve*. An ungrounded
+answer also goes through web search before it is regenerated.
 
-The architecture follows a LangGraph-style workflow with multiple LLM “agents” that each focus on a specific sub-task.
+> **Privacy:** documents, embeddings and model calls stay on your machine. When
+> web search runs, your question is sent to Tavily. If you enable Langfuse
+> tracing, questions, retrieved text and answers are sent to your Langfuse host.
 
+## Getting started
 
+### Prerequisites
 
-The main pieces are:
+- Python 3.12 and [Poetry](https://python-poetry.org)
+- Ollama, with the two default models:
+  ```bash
+  ollama pull llama3.1
+  ollama pull nomic-embed-text
+  ```
+- For scanned PDFs only: Tesseract and Ghostscript
+  (`brew install tesseract ghostscript`)
 
-- **Vector store**: persistent index of document chunks from HOA/strata docs or web pages
-- **Retriever**: fetches potentially relevant chunks from the vector store
-- **Document grader**: scores retrieved chunks for relevance to the question
-- **Answer generator**: synthesises an answer from the filtered chunks
-- **Web search agent**: backs off to web search when the internal corpus is insufficient
-- **Hallucination checker / answer grader**: checks whether an answer is grounded and useful
-- **LangGraph workflow**: orchestrates all these components into a single question-answering pipeline
-
----
-
-## Code structure (`src/`)
-
-### `create_agents.py`
-
-Defines all LLM-based “agents”, built on top of `ChatOllama` and `PromptTemplate` with `JsonOutputParser`:
-
-- `**initiate_chat_ollama(local_llm="llama3.1")`**  
-Creates a `ChatOllama` instance configured to return JSON, with deterministic (`temperature=0`) behaviour.
-- `**create_retrieval_grader_agent(base_llm)**`  
-LLM grader that takes a `question` and `documents` and returns `{"score": "yes" | "no"}` indicating whether the document is relevant.
-- `**create_generate_agent(base_llm)**`  
-Question-answering agent that takes `question` and `context` (retrieved chunks) and returns an answer.  
-Prompt instructs it to keep answers concise and to admit when it does not know.
-- `**create_hallucination_grader_agent(base_llm)**`  
-Compares `generation` against `documents` and returns `{"score": "yes" | "no"}` to indicate whether the answer is supported by the facts.
-- `**create_answer_grader_agent(base_llm)**`  
-(Currently defined but not yet wired into the graph.)  
-Grades whether a `generation` is actually useful in resolving the `question`.
-- `**create_question_router_agent(base_llm)**`  
-Routes a `question` to either `"vectorstore"` (internal RAG) or `"web_search"` as the `datasource`. The graph uses this to decide whether to start from the HOA corpus or the web.
-
-These functions are intentionally small and composable so they can be swapped or fine-tuned later.
-
----
-
-### `langgraph_process.py`
-
-Contains the **state definition** and the **node functions** used by the LangGraph workflow.
-
-- `**GraphState` (`TypedDict`)**  
-Represents the evolving state passed between nodes. Fields:
-  - `question: str`
-  - `generation: str`
-  - `web_search: str` (e.g. `"Yes"` / `"No"`)
-  - `documents: list[...]` (intended to be a list of `Document` objects)
-- `**retrieve(state)`**  
-Currently a placeholder that needs to be wired to a real vector-store retriever. Conceptually responsible for:
-  - Using the user `question` to query the vector store
-  - Returning updated state with `documents` and `question`
-- `**generate(state)**`  
-Uses `create_generate_agent` to produce an answer from:
-  - `question`
-  - `documents` (retrieved / web-augmented context)
-- `**grade_documents(state)**`  
-Uses `create_retrieval_grader_agent` to:
-  - Score each retrieved document for relevance to `question`
-  - Filter out low-relevance docs
-  - Set `web_search` to `"Yes"` if no relevant docs remain
-- `**web_search(state)**`  
-Uses `TavilySearchResults` to:
-  - Run a web search when internal docs are insufficient
-  - Append the web results as a `Document` to `documents`
-- `**route_question(state)**`  
-Uses `create_question_router_agent` to choose between:
-  - `"vectorstore"` → use internal HOA/strata corpus
-  - `"web_search"` → go directly to external web search
-- `**decide_to_generate(state)**`  
-If `web_search == "Yes"`, route to `websearch`, else proceed to `generate`.
-- `**check_hallucinating(state)**`  
-Uses `create_hallucination_grader_agent` to:
-  - Check if `generation` is grounded in `documents`
-  - Optionally also grade whether the answer is relevant/useful to the question
-  - Return one of several route labels (e.g. `"useful"`, `"not useful"`, `"not-supported"`) that the graph uses to either finish, re-generate, or fall back to web search.
-
-There are a few naming and wiring inconsistencies here today (see the design doc for planned clean-up), but this file is the core of the RAG reasoning flow.
-
----
-
-### `graph_build.py`
-
-Defines and runs the LangGraph workflow:
-
-- **Graph construction**
-  - Creates a `StateGraph(GraphState)` workflow
-  - Adds nodes:
-    - `"websearch"` → `web_search`
-    - `"retrieve"` → `retrieve`
-    - `"grade_document"` → `grade_documents`
-    - `"generate"` → `generate`
-  - Sets **conditional entry point** based on `route_question`
-  - Adds edges:
-    - `"retrieve"` → `"grade_document"`
-    - Conditional from `"grade_document"` via `decide_to_generate` → `"websearch"` or `"generate"`
-    - `"websearch"` → `"generate"`
-    - Conditional from `"generate"` via `check_hallucinating`:
-      - If the answer is good → `END`
-      - Otherwise → re-generate or fall back to web search
-- **Testing / CLI**
-  - `main()` creates the compiled graph (`app = workflow.compile()`)
-  - Sends a sample question:
-    - `{"question": "What are the types of agent memory?"}`
-  - Streams the outputs and prints the final `generation`.
-
-You can run this end-to-end test with:
-
-```bash
-poetry run python src/graph_build.py
-```
-
-*(Assumes you have set up Ollama, models, and env vars; see below.)*
-
----
-
-### `index_data.py`
-
-Utilities to ingest data from the web and build a Chroma-based vector store (for now; HOA docs will eventually replace these web sources):
-
-- `**pre_processing_data(source: list[str])*`*
-  - Loads each URL in `source` with `WebBaseLoader`
-  - Flattens all pages into a single list of `Document` objects
-  - Uses `RecursiveCharacterTextSplitter.from_tiktoken_encoder` with:
-    - `chunk_size=250`
-    - `chunk_overlap=0`
-  - Returns a list of split `Document` chunks (`doc_splits`)
-- `**index_data(doc_splits: list[Document])**`
-  - Builds a `Chroma` vector store:
-    - `collection_name="rag-chroma"`
-    - `embeddings=GPT4AllEmbeddings()`
-  - Returns a `retriever` (`vector_store.as_retriever()`)
-
-In the HOA setting, this pattern will be reused, but `source` will come from local PDFs / scanned docs instead of public URLs.
-
----
-
-### `data_manipulation.py`
-
-Early-stage utilities for working with HOA/strata documents in tabular form and persisting a FAISS-based store:
-
-- `**create_text_splitter(book_df: pandas.DataFrame)**`
-  - Applies a `text_splitter` function (to be implemented in `utils.py`) to the `"Content"` column
-  - Stores list-of-chunks in a `"chunked_text"` column
-  - Returns the updated DataFrame
-- `**create_vector_store(df: pandas.DataFrame, store_name: str, index_name: str)**`
-  - Builds metadata per chunk (e.g. `{"source": Title}`)
-  - Uses a `create_text_embedding()` function from `utils.py` (to be implemented) to get an embedding model
-  - Either:
-    - Loads an existing FAISS-backed vector store from `{store_name}.pkl`, or
-    - Creates a new `FAISS` store from the chunked texts
-  - Writes the FAISS index to disk via `faiss.write_index(index_name)`
-  - Persists the store object itself as `{store_name}.pkl` with `pickle`
-
-The `get_data_list()` and `clean_document()` functions are placeholders that will become the HOA-specific ingestion and cleaning steps.
-
----
-
-### `utils.py`
-
-Currently a placeholder that will host:
-
-- Text splitting utilities (e.g. `text_splitter(text: str) -> list[str]`)
-- Embedding factory functions (e.g. `create_text_embedding()`)
-- Any shared helpers used across indexing and retrieval
-
----
-
-## Running the project
-
-### 1. Prerequisites
-
-- **Python**: Managed via `poetry` (see `pyproject.toml` / `poetry.lock`)
-- **Ollama**:
-  - Install from `https://ollama.com`
-  - Pull the model used here (default: `llama3.1`):
-    ```bash
-    ollama pull llama3.1
-    ```
-- **Environment / API keys**:
-  - `TAVILY_API_KEY` for `TavilySearchResults` (web search)
-  - Any additional keys/config for GPT4All embeddings if required by your setup
-
-### 2. Install dependencies
-
-From the repo root:
+### Install and configure
 
 ```bash
 poetry install
+mkdir -p conf/local
+cp conf/base/hoa_index.yml conf/local/hoa_index.yml
 ```
 
-### 3. (Current) demo run
-
-The current `graph_build.py` script runs an end-to-end example using:
-
-- Web data (via `index_data.py`) for the vector store (to be replaced by HOA docs)
-- A simple question about agent memory
-
-Run:
+Create a `.env` file in the project root:
 
 ```bash
-poetry run python src/graph_build.py
+TAVILY_API_KEY=...        # needed for web search
 ```
 
-As you build out HOA ingestion and indexing, the same workflow will serve HOA questions instead of generic tutorial content.
+| Variable | Purpose | Default |
+| --- | --- | --- |
+| `TAVILY_API_KEY` | Web search | none |
+| `HOA_INDEX_CONFIG` | Path to the index config | `conf/local/hoa_index.yml` |
+| `DOC_DIGGER_EMBEDDING_MODEL` | Ollama embedding model | `nomic-embed-text` |
+| `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_HOST` | Optional tracing of command-line runs; `langfuse` must be installed separately | none |
 
----
+`.env`, `conf/local/`, `data/` and the generated index are ignored by Git. Keep
+secrets and private documents there.
 
-## **How to run the system**
+### Run
 
-**1. Prepare documents & config**
+Run these from the project root:
 
-- Place HOA/strata docs (PDFs, .txt, .md) under data/hoa_docs or adjust docs_path in conf/local/hoa_index.yml.
+```bash
+# 1. Put .pdf, .txt or .md files in data/hoa_docs, then build the index
+poetry run python src/index_hoa_docs.py --config conf/local/hoa_index.yml
 
-- Optionally set HOA_INDEX_CONFIG to point to a different YAML config.
+# 2. Start the chat app (includes the Vector Store Inspector page)
+poetry run streamlit run src/app.py
 
-**2. Build the FAISS index**
+# Or ask one question from the command line
+poetry run python src/graph_build.py "What are the pet restrictions in my building?"
+```
 
-- From the project root:
-      poetry run python src/index_hoa_[docs.py](http://docs.py) --config conf/local/hoa_index.yml
+An existing index is reused as is. After adding or changing documents, delete
+`hoa_faiss_index.bin` and `hoa_faiss_store.pkl` before indexing again.
 
-**3. Run the LangGraph workflow without UI (existing)**
+### Test
 
-- python src/graph_[build.py](http://build.py) still runs the console example, now backed by the HOA retriever.
+```bash
+poetry run pytest
+```
 
-**4. Run the Streamlit HOA chat app**
+The tests are offline: model, embedding and web-search calls are stubbed.
 
-- From the project root:
-      streamlit run src/[app.py](http://app.py)
+## Project structure
 
-- Ask questions like “What are the pet restrictions in my building?”; you’ll see the grounded answer plus the underlying retrieved chunks and routing/grading trace.
+| Path | Contents |
+| --- | --- |
+| `src/app.py` | Streamlit chat app |
+| `src/pages/Vector_Store_Inspector.py` | Page for browsing and querying the index |
+| `src/graph_build.py` | Workflow graph and command-line entry point |
+| `src/langgraph_process.py` | Workflow state, nodes and routing decisions |
+| `src/create_agents.py` | Prompts for the grader, generator and router |
+| `src/index_hoa_docs.py` | Indexing command |
+| `src/data_manipulation.py` | Document loading, OCR, chunking and FAISS storage |
+| `src/config.py`, `src/utils.py` | Config loading; text splitter and embeddings |
+| `src/index_data.py` | Original web-page demo, not used by the HOA pipeline |
+| `conf/base/` | Config templates |
+| `tests/` | Unit and integration tests |
+| `DESIGN.md` | Original design plan |
 
+## Progress
+
+- [x] Ingest PDF, text and Markdown files, with OCR for scanned PDFs
+- [x] Build, save and reload a FAISS index with source, type and year metadata
+- [x] Retrieval, relevance grading and web-search fallback
+- [x] Grounding and usefulness checks on answers
+- [x] Streamlit chat app and Vector Store Inspector
+- [x] Offline test suite and GitHub Actions workflow
+
+## TODO
+
+**Correctness**
+
+- [ ] Confirm a full live run. Each stage up to answer generation has run against
+      Ollama, but the final checks have only been tested with stubs.
+- [ ] Limit retries. An answer that keeps failing its checks loops until
+      LangGraph's recursion limit raises an error.
+- [ ] Specify the JSON output format in the generation prompt. The app expects an
+      `answer` key that the prompt never asks for.
+- [ ] Handle an empty retrieval. With no index or no matches, the workflow
+      generates from empty context instead of searching the web.
+- [ ] Rewrite the router prompt for HOA topics, then connect `route_question`.
+- [ ] Fill in the `section` and `date` metadata. The prompt requires them in
+      citations, but indexing does not extract them.
+- [ ] Give web results a source URL so they can be cited.
+
+**Performance and usability**
+
+- [ ] Reduce response time: each retrieved chunk needs its own model call
+      (about 35 seconds in one local test), and the index is reloaded for every question.
+- [ ] Detect changed documents and update the index automatically.
+- [ ] Add app controls for choosing a corpus and turning web search off.
+
+**Quality and maintenance**
+
+- [ ] Build a set of HOA questions with expected answers and measure retrieval
+      and answer quality.
+- [ ] Add a compatible `langfuse` version as an optional dependency.
+- [ ] Remove `index_data.py` with its `chromadb` and `gpt4all` dependencies, or
+      support it properly.
+- [ ] Upgrade LangChain and LangGraph, and replace deprecated calls.
+
+## License
+
+See [LICENSE](LICENSE).
