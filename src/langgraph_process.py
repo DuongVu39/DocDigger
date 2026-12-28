@@ -5,6 +5,7 @@ import logging
 from dotenv import load_dotenv
 from langchain_community.tools.tavily_search import TavilySearchResults
 from langchain_core.documents import Document
+from langchain_core.exceptions import OutputParserException
 from typing_extensions import TypedDict
 
 from config import get_hoa_index_config_path, load_yaml_config
@@ -111,7 +112,12 @@ def generate(state):
     documents = state["documents"]
 
     context = format_docs_with_metadata(documents)
-    generation = generate_agent.invoke({"context": context, "question": question})
+    try:
+        generation = generate_agent.invoke({"context": context, "question": question})
+    except OutputParserException as exc:
+        # Leave the answer empty so that check_hallucinating rejects it.
+        logger.warning("The model did not return valid JSON: %s", exc)
+        generation = None
     attempts = (state.get("attempts") or 0) + 1
     return {"generation": generation, "attempts": attempts}
 
@@ -211,6 +217,14 @@ def _parse_grade(score) -> str:
     return score["score"].lower()
 
 
+def _has_answer(generation) -> bool:
+    """Return whether the generation has a non-empty text `answer`."""
+    if not isinstance(generation, dict):
+        return False
+    answer = generation.get("answer")
+    return isinstance(answer, str) and bool(answer.strip())
+
+
 def _ensure_retries_left(state) -> None:
     """Raise MaxRetriesExceededError once every retry has been used."""
     attempts = state.get("attempts") or 0
@@ -223,7 +237,9 @@ def _ensure_retries_left(state) -> None:
 
 def check_hallucinating(state):
     """
-    Check that the answer is grounded in the documents and useful.
+    Check that the answer is well formed, grounded in the documents and useful.
+
+    A badly formatted answer counts as "unsupported", so it is retried.
 
     Args:
         state: GraphState object
@@ -238,6 +254,11 @@ def check_hallucinating(state):
     question = state["question"]
     documents = state["documents"]
     generation = state["generation"]
+
+    if not _has_answer(generation):
+        logger.warning("Generation has no usable `answer` field, falling back.")
+        _ensure_retries_left(state)
+        return "unsupported"
 
     base_llm = initiate_chat_ollama()
     hallucination_checker = create_hallucination_grader_agent(base_llm)

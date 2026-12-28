@@ -152,3 +152,48 @@ def test_generate_invokes_generate_agent(monkeypatch, tmp_path):
     docs = [Document(page_content="ctx", metadata={"source": "bylaws.pdf"})]
     out = lgp.generate({"question": "q", "documents": docs})
     assert out["generation"] == {"answer": "ok"}
+
+
+@pytest.mark.parametrize(
+    "generation",
+    [
+        None,
+        "plain text",
+        {},
+        {"sample.txt": "Pets must be leashed."},
+        {"answer": None},
+        {"answer": "  "},
+        {"answer": {"text": "nested"}},
+    ],
+)
+def test_check_hallucinating_rejects_malformed_answer(
+    monkeypatch, tmp_path, generation
+):
+    lgp = reload_langgraph_process(
+        monkeypatch, hoa_index_config=str(tmp_path / "missing.yml")
+    )
+
+    def unexpected_call():
+        pytest.fail("a malformed answer must be rejected without calling the model")
+
+    monkeypatch.setattr(lgp, "initiate_chat_ollama", unexpected_call)
+    state = {"question": "q", "documents": [], "generation": generation}
+
+    assert lgp.check_hallucinating({**state, "attempts": 3}) == "unsupported"
+    with pytest.raises(lgp.MaxRetriesExceededError):
+        lgp.check_hallucinating({**state, "attempts": 4})
+
+
+def test_generate_counts_invalid_json_as_an_attempt(monkeypatch, tmp_path):
+    lgp = reload_langgraph_process(
+        monkeypatch, hoa_index_config=str(tmp_path / "missing.yml")
+    )
+    monkeypatch.setattr(lgp, "initiate_chat_ollama", lambda: object())
+
+    class BrokenAgent:
+        def invoke(self, _payload):
+            raise lgp.OutputParserException("not JSON")
+
+    monkeypatch.setattr(lgp, "create_generate_agent", lambda _llm: BrokenAgent())
+    out = lgp.generate({"question": "q", "documents": [], "attempts": 1})
+    assert out == {"generation": None, "attempts": 2}

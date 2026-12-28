@@ -41,7 +41,8 @@ def create_generate_agent(base_llm: ChatOllama):
         1. If the answer is not contained within the context, state: "I cannot find the answer in the provided documents."
         2. **Citations are mandatory:** You must include the document name, section number, and date (e.g., "Bylaws 2022, Sec 4.1") for every factual claim.
         3. Length: Maximum 3 sentences. 
-        4. Style: Professional, objective, and concise.<|eot_id|>
+        4. Style: Professional, objective, and concise.
+        5. Output: Return a JSON object with a single key "answer" whose value is a string, e.g. {{"answer": "..."}}. Do not add other keys.<|eot_id|>
         <|start_header_id|>user<|end_header_id|>
         CONTEXT: {context}
         QUESTION: {question}<|eot_id|>
