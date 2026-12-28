@@ -1,4 +1,7 @@
+"""Original web-page indexing demo (Chroma). Not used by the HOA pipeline."""
+
 import logging
+
 from langchain_community.document_loaders import WebBaseLoader
 from langchain_community.vectorstores import Chroma
 from langchain_community.embeddings import GPT4AllEmbeddings
@@ -10,12 +13,13 @@ logger = logging.getLogger(__name__)
 
 def pre_processing_data(source: list[str]):
     """
-    Pre-processes the data from the source
+    Load web pages and split them into chunks.
+
     Args:
-        source (): List of website links with data to index
+        source: List of website links with data to index
 
     Returns:
-
+        The chunked documents.
     """
     docs = [WebBaseLoader(url).load() for url in source]
     docs_list = [item for sublist in docs for item in sublist]
@@ -29,19 +33,19 @@ def pre_processing_data(source: list[str]):
 
 def index_data(doc_splits: list[Document]):
     """
-    Indexes the data from the source into vector store
+    Index the chunks into a Chroma vector store.
 
     Args:
-
+        doc_splits: Chunked documents
 
     Returns:
-
+        A retriever over the new store.
     """
-    logger.info(f"Indexing data")
+    logger.info("Indexing data")
     vector_store = Chroma.from_documents(
         documents=doc_splits,
         collection_name="rag-chroma",
-        embeddings=GPT4AllEmbeddings(),
+        embedding=GPT4AllEmbeddings(),
     )
     retriever = vector_store.as_retriever()
     logger.info("Data indexed successfully")

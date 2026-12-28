@@ -1,22 +1,36 @@
 [tool.poetry]
 name = "docdigger"
 version = "0.1.0"
-description = ""
+description = "Local RAG assistant for HOA and strata documents"
 authors = ["Duong Vu <dqvu.ubc@gmail.com>"]
 readme = "README.md"
 
 [tool.poetry.dependencies]
 python = "^3.12"
-langchain-nomic = "^0.1.2"
 langchain-community = "^0.2.4"
-tiktoken = "^0.7.0"
-langchainhub = "^0.1.18"
 langchain = "^0.2.3"
 chromadb = "^0.5.0"
 langgraph = "^0.0.66"
 tavily-python = "^0.3.3"
 gpt4all = "^2.7.0"
-firecrawl-py = "^0.0.14"
+langchain-core = "^0.2.0"
+langchain-text-splitters = "^0.2.0"
+typing-extensions = "^4.0.0"
+pyyaml = "^6.0.0"
+python-dotenv = "^1.0.0"
+pandas = "^2.0.0"
+streamlit = "^1.0.0"
+ollama = "^0.2.0"
+tiktoken = "^0.7.0"
+faiss-cpu = "^1.8.0"
+pypdf = "^6.0.0"
+ocrmypdf = "^17.3.0"
+
+[tool.poetry.group.dev.dependencies]
+jupyterlab = "^4.2.5"
+pytest = "^8.4.0"
+pytest-cov = "^6.3.0"
+pytest-mock = "^3.14.0"
 
 
 [build-system]
