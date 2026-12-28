@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1560" height="490" viewBox="0 60 1560 490" font-family="Menlo, Consolas, monospace">
+<title>DocDigger workflow</title>
+<defs><marker id="b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#1971c2"/></marker><marker id="g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#2f9e44"/></marker><marker id="r" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#e03131"/></marker><marker id="k" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#1e1e1e"/></marker></defs>
+<rect width="1560" height="550" fill="#ffffff"/>
+<text x="75" y="197" fill="#1e1e1e" font-size="22" font-weight="600" text-anchor="middle">Question</text>
+<polyline points="130,190 202,190" fill="none" stroke="#1e1e1e" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#k)"/>
+<circle cx="240" cy="190" r="32" fill="#a5d8ff" stroke="#1971c2" stroke-width="2.5"/>
+<text x="240" y="118" fill="#1971c2" font-size="20" font-weight="600" text-anchor="middle">Retrieve</text>
+<text x="240" y="142" fill="#1971c2" font-size="20" font-weight="600" text-anchor="middle">documents</text>
+<polyline points="272,190 372,190" fill="none" stroke="#1971c2" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#b)"/>
+<circle cx="410" cy="190" r="32" fill="#a5d8ff" stroke="#1971c2" stroke-width="2.5"/>
+<text x="410" y="118" fill="#1971c2" font-size="20" font-weight="600" text-anchor="middle">Grade</text>
+<text x="410" y="142" fill="#1971c2" font-size="20" font-weight="600" text-anchor="middle">documents</text>
+<polyline points="442,190 536,190" fill="none" stroke="#1971c2" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#b)"/>
+<polygon points="580,152 618,190 580,228 542,190" fill="#a5d8ff" stroke="#1971c2" stroke-width="2.5"/>
+<text x="580" y="116" fill="#1971c2" font-size="18" font-weight="600" text-anchor="middle">Any document</text>
+<text x="580" y="138" fill="#1971c2" font-size="18" font-weight="600" text-anchor="middle">irrelevant?</text>
+<polyline points="618,190 742,190" fill="none" stroke="#1971c2" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#b)"/>
+<text x="680" y="178" fill="#1971c2" font-size="18" font-weight="600" text-anchor="middle">No</text>
+<polyline points="580,228 580,440 742,440" fill="none" stroke="#1971c2" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#b)"/>
+<text x="594" y="260" fill="#1971c2" font-size="18" font-weight="600" text-anchor="start">Yes</text>
+<circle cx="780" cy="190" r="32" fill="#a5d8ff" stroke="#1971c2" stroke-width="2.5"/>
+<text x="780" y="118" fill="#1971c2" font-size="20" font-weight="600" text-anchor="middle">Generate</text>
+<text x="780" y="142" fill="#1971c2" font-size="20" font-weight="600" text-anchor="middle">answer</text>
+<circle cx="780" cy="440" r="32" fill="#a5d8ff" stroke="#1971c2" stroke-width="2.5"/>
+<text x="780" y="500" fill="#1971c2" font-size="20" font-weight="600" text-anchor="middle">Web search</text>
+<polyline points="780,408 780,228" fill="none" stroke="#1971c2" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#b)"/>
+<polyline points="812,190 916,190" fill="none" stroke="#2f9e44" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#g)"/>
+<polygon points="960,152 998,190 960,228 922,190" fill="#b2f2bb" stroke="#2f9e44" stroke-width="2.5"/>
+<text x="960" y="116" fill="#2f9e44" font-size="18" font-weight="600" text-anchor="middle">Valid</text>
+<text x="960" y="138" fill="#2f9e44" font-size="18" font-weight="600" text-anchor="middle">format?</text>
+<polygon points="1140,152 1178,190 1140,228 1102,190" fill="#b2f2bb" stroke="#2f9e44" stroke-width="2.5"/>
+<text x="1140" y="116" fill="#2f9e44" font-size="18" font-weight="600" text-anchor="middle">Grounded in</text>
+<text x="1140" y="138" fill="#2f9e44" font-size="18" font-weight="600" text-anchor="middle">documents?</text>
+<polygon points="1320,152 1358,190 1320,228 1282,190" fill="#b2f2bb" stroke="#2f9e44" stroke-width="2.5"/>
+<text x="1320" y="116" fill="#2f9e44" font-size="18" font-weight="600" text-anchor="middle">Answers</text>
+<text x="1320" y="138" fill="#2f9e44" font-size="18" font-weight="600" text-anchor="middle">question?</text>
+<polyline points="998,190 1096,190" fill="none" stroke="#2f9e44" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#g)"/>
+<text x="1047.0" y="178" fill="#2f9e44" font-size="18" font-weight="600" text-anchor="middle">Yes</text>
+<polyline points="1178,190 1276,190" fill="none" stroke="#2f9e44" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#g)"/>
+<text x="1227.0" y="178" fill="#2f9e44" font-size="18" font-weight="600" text-anchor="middle">Yes</text>
+<polyline points="1358,190 1430,190" fill="none" stroke="#2f9e44" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#g)"/>
+<text x="1394.0" y="178" fill="#2f9e44" font-size="18" font-weight="600" text-anchor="middle">Yes</text>
+<text x="1482" y="198" fill="#1e1e1e" font-size="24" font-weight="600" text-anchor="middle">Answer</text>
+<polyline points="960,228 960,325 1140,325" fill="none" stroke="#e03131" stroke-width="2.5" stroke-linejoin="round"/>
+<polyline points="1320,228 1320,325 1140,325" fill="none" stroke="#e03131" stroke-width="2.5" stroke-linejoin="round"/>
+<polyline points="1140,228 1140,396" fill="none" stroke="#e03131" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#r)"/>
+<text x="974" y="260" fill="#e03131" font-size="18" font-weight="600" text-anchor="start">No</text>
+<text x="1154" y="260" fill="#e03131" font-size="18" font-weight="600" text-anchor="start">No</text>
+<text x="1334" y="260" fill="#e03131" font-size="18" font-weight="600" text-anchor="start">No</text>
+<polygon points="1140,402 1178,440 1140,478 1102,440" fill="#ffc9c9" stroke="#e03131" stroke-width="2.5"/>
+<text x="1140" y="504" fill="#e03131" font-size="18" font-weight="600" text-anchor="middle">Retries left?</text>
+<text x="1140" y="526" fill="#e03131" font-size="18" font-weight="600" text-anchor="middle">(maximum 3)</text>
+<polyline points="1102,440 818,440" fill="none" stroke="#e03131" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#r)"/>
+<text x="960" y="428" fill="#e03131" font-size="18" font-weight="600" text-anchor="middle">Yes</text>
+<polyline points="1178,440 1290,440" fill="none" stroke="#e03131" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#r)"/>
+<text x="1234" y="428" fill="#e03131" font-size="18" font-weight="600" text-anchor="middle">No</text>
+<text x="1302" y="448" fill="#e03131" font-size="22" font-weight="600" text-anchor="start">Stop with error</text>
+</svg>
